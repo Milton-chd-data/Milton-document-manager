@@ -1,58 +1,352 @@
-
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#173b63">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Milton Document Manager</title>
-  <link rel="stylesheet" href="style.css">
-  <<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>></script>
-  <script defer src="app.js"></script>
+  <style>
+    :root {
+      --primary: #1a4b84;
+      --primary-hover: #143a66;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --border: #d9e2ec;
+      --text: #102a43;
+      --muted: #627d98;
+      --success: #0b6e4f;
+      --success-bg: #e6f6f0;
+      --error: #9b1c1c;
+      --error-bg: #fde8e8;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .hidden { display: none !important; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 20px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .header-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-title { font-size: 18px; font-weight: 700; margin: 0; }
+    .brand-sub { font-size: 12px; opacity: 0.85; margin: 0; }
+
+    main {
+      max-width: 1040px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(16, 42, 67, 0.05);
+    }
+
+    .auth-card {
+      max-width: 420px;
+      margin: 40px auto;
+    }
+
+    h2, h3 { margin: 0 0 6px; }
+    .muted { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    textarea { min-height: 70px; resize: vertical; }
+
+    .form-group { margin-bottom: 14px; }
+
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover { background: var(--primary-hover); }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    button.secondary {
+      background: #eef2f7;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    button.secondary:hover { background: #e2e8f0; }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .message {
+      font-size: 13px;
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+    .message:empty { display: none; }
+    .message.success { color: var(--success); background: var(--success-bg); }
+    .message.error { color: var(--error); background: var(--error-bg); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+    }
+
+    .doc-name { font-weight: 600; }
+    .doc-notes { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .toolbar input { flex: 1; min-width: 200px; }
+
+    .center-muted {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px 0;
+      font-size: 14px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+  </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand-mark">M</div>
-    <div><h1>Milton Document Manager</h1><p>Office document library</p></div>
+  <header>
+    <div class="header-inner">
+      <div class="logo">M</div>
+      <div>
+        <div class="brand-title">Milton Document Manager</div>
+        <div class="brand-sub">Office document library</div>
+      </div>
+    </div>
   </header>
-  <main class="container">
-    <section id="authPanel" class="panel auth-panel">
-      <h2>Sign in to Milton</h2><p class="muted">Use your office account.</p>
+
+  <main>
+    <!-- Auth Panel -->
+    <section id="authPanel" class="card auth-card">
+      <h2>Sign in</h2>
+      <p class="muted">Use your Milton Lifecare staff account to access office documents.</p>
       <form id="authForm">
-        <label for="email">Email address</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
-        <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters">
-        <div class="button-row"><button type="submit" id="signInBtn">Sign in</button><button type="button" id="signUpBtn" class="secondary">Create account</button></div>
-      </form><p id="authMessage" class="message" role="status"></p>
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input id="email" type="email" placeholder="name@example.com" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" type="password" placeholder="Enter password" required autocomplete="current-password" />
+        </div>
+        <div class="actions">
+          <button id="signInBtn" type="submit">Sign in</button>
+          <button id="signUpBtn" type="button" class="secondary">Register</button>
+        </div>
+        <div id="authMessage" class="message"></div>
+      </form>
     </section>
+
+    <!-- App Panel -->
     <section id="appPanel" class="hidden">
-      <div class="welcome-row"><div><h2>Office documents</h2><p id="userEmail" class="muted"></p></div><button id="signOutBtn" class="secondary small">Sign out</button></div>
-      <section id="adminPanel" class="panel hidden">
-        <div class="list-heading">
-          <div><h3>Admin dashboard · Registration approvals</h3><p class="muted">Approve only staff accounts you recognize. Users cannot approve themselves.</p></div>
-          <div class="button-row">
-            <button id="connectDriveBtn" class="small" type="button">Connect Google Drive</button>
-            <button id="refreshPendingBtn" class="secondary small" type="button">Refresh users</button>
+      <div class="top-bar">
+        <div>
+          <h2>Office documents</h2>
+          <div id="userEmail" class="muted" style="margin-bottom:0;"></div>
+        </div>
+        <button id="signOutBtn" type="button" class="secondary">Sign out</button>
+      </div>
+
+      <!-- Admin Panel -->
+      <div id="adminPanel" class="card hidden">
+        <div class="top-bar" style="margin-bottom:10px;">
+          <div>
+            <h3>Admin dashboard · Registration approvals</h3>
+            <p class="muted" style="margin-bottom:0;">Approve only staff accounts you recognize. Users cannot approve themselves.</p>
+          </div>
+          <div class="actions">
+            <button id="connectDriveBtn" type="button">Connect Google Drive</button>
+            <button id="refreshPendingBtn" type="button" class="secondary">Refresh users</button>
           </div>
         </div>
-        <p id="approvalMessage" class="message" role="status"></p>
-        <div id="noPendingUsers" class="empty hidden">No pending registrations.</div>
-        <div class="table-wrap"><table><thead><tr><th>Email</th><th>Registered</th><th>Actions</th></tr></thead><tbody id="pendingUserRows"></tbody></table></div>
-      </section>
-      <section id="uploadPanel" class="panel">
+        <div id="approvalMessage" class="message"></div>
+        <div id="noPendingUsers" class="center-muted">No pending registrations.</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Registered</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pendingUserRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Upload Panel -->
+      <div id="uploadPanel" class="card">
         <h3>Upload photo or PDF</h3>
-        <form id="uploadForm"><div class="form-grid">
-          <div><label for="docTitle">Document name *</label><input id="docTitle" required maxlength="120" placeholder="e.g. Vendor Invoice"></div>
-          <div><label for="category">Category</label><select id="category"><option>Invoice</option><option>Purchase Order</option><option>Credit Note</option><option>Debit Note</option><option>Company Letter</option><option>Agreement</option><option>Stock Report</option><option>Other</option></select></div>
-          <div><label for="docDate">Document date</label><input id="docDate" type="date"></div>
-          <div><label for="uploadFile">PDF or photo * (max 50 MB)</label><input id="uploadFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif" required></div>
-        </div><label for="notes">Notes (optional)</label><textarea id="notes" rows="2" maxlength="1000" placeholder="Reference number or short notes"></textarea><button id="uploadBtn" type="submit">Upload document</button><p id="uploadMessage" class="message" role="status"></p></form>
-      </section>
-      <section class="panel"><div class="list-heading"><div><h3>Saved documents</h3><p class="muted">All office documents. Search by name, category or notes.</p></div><button id="refreshBtn" class="secondary small" type="button">Refresh</button></div>
-        <label class="sr-only" for="search">Search documents</label><input id="search" type="search" placeholder="Search documents…"><div id="loading" class="muted hidden">Loading documents…</div><div id="emptyState" class="empty hidden">No documents found. Upload your first file above.</div>
-        <div class="table-wrap"><table><thead><tr><th>Document</th><th>Category</th><th>Date</th><th>Actions</th></tr></thead><tbody id="documentRows"></tbody></table></div>
-      </section>
+        <form id="uploadForm" style="margin-top:12px;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="docTitle">Document name *</label>
+              <input id="docTitle" type="text" placeholder="e.g. Vendor Invoice" maxlength="120" required />
+            </div>
+            <div class="form-group">
+              <label for="category">Category</label>
+              <select id="category">
+                <option value="Invoice">Invoice</option>
+                <option value="Purchase Order">Purchase Order</option>
+                <option value="Delivery Challan">Delivery Challan</option>
+                <option value="LR / Transport">LR / Transport</option>
+                <option value="Payment Receipt">Payment Receipt</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="docDate">Document date</label>
+              <input id="docDate" type="date" />
+            </div>
+            <div class="form-group">
+              <label for="uploadFile">PDF or photo * (max 50 MB)</label>
+              <input id="uploadFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/*" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="notes">Notes (optional)</label>
+            <textarea id="notes" placeholder="Reference number or short notes"></textarea>
+          </div>
+          <button id="uploadBtn" type="submit">Upload document</button>
+          <div id="uploadMessage" class="message"></div>
+        </form>
+      </div>
+
+      <!-- Document List Panel -->
+      <div class="card">
+        <h3>Saved documents</h3>
+        <div class="toolbar">
+          <input id="search" type="search" placeholder="Search by name, category, date, or notes…" />
+          <button id="refreshBtn" type="button" class="secondary">Refresh</button>
+        </div>
+        <div id="loading" class="center-muted hidden">Loading documents…</div>
+        <div id="emptyState" class="center-muted hidden">No documents found.</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Document</th>
+                <th>Category</th>
+                <th>Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="documentRows"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
-    <footer>Milton Document Manager · Office library</footer>
   </main>
+
+  <!-- Scripts (order important: Supabase -> jsPDF -> app.js) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
