@@ -1,4 +1,3 @@
-
 const SUPABASE_URL = "https://yagfecxodwsmkwayqsbe.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_vGBjV-Gag4mgQyYElUrypQ_1D7FG-er";
 const BUCKET = "documents";
@@ -124,8 +123,6 @@ async function activateSession(user) {
     }
 
     if (admin && !profile) {
-      // Admin access is still restricted to the exact configured admin email.
-      // The profile should normally exist because the admin record was added earlier.
       message("authMessage", "Admin profile is missing in user_profiles. Ask the project admin to restore it.", "error");
       await db.auth.signOut();
       setSignedOutUI();
@@ -278,8 +275,13 @@ async function uploadDocument(event) {
   if (!currentUser) return;
   const file = $("uploadFile").files[0];
   if (!file) return message("uploadMessage", "Choose a photo or PDF first.", "error");
-  const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
-  if (!allowedTypes.includes(file.type)) return message("uploadMessage", "Only PDF, JPG, PNG, WEBP or HEIC photos are allowed.", "error");
+
+  const allowedTypes = ["application/pdf", "application/x-pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  const allowedExts = ["pdf", "jpg", "jpeg", "png", "webp", "heic", "heif"];
+  if (!allowedTypes.includes(file.type) && !allowedExts.includes(ext)) {
+    return message("uploadMessage", "Only PDF, JPG, PNG, WEBP or HEIC photos are allowed.", "error");
+  }
   if (file.size > MAX_FILE_SIZE) return message("uploadMessage", "File is larger than 50 MB.", "error");
 
   const btn = $("uploadBtn");
@@ -313,13 +315,24 @@ async function openDocument(id) {
       window.open(data.signedUrl, "_blank", "noopener,noreferrer");
       return;
     }
-    const response = await driveRequest("download", { query: `&id=${encodeURIComponent(d.storage_path)}` });
+
+    const response = await driveRequest("download", {
+      query: `&id=${encodeURIComponent(d.storage_path)}`
+    });
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
-    window.open(url, "_blank", "noopener,noreferrer");
+
+    // Direct Download (Save) with proper file name
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = d.original_file_name || d.title || "document";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (err) {
-    alert("Could not open file: " + err.message);
+    alert("Could not save file: " + err.message);
   }
 }
 
@@ -411,7 +424,6 @@ $("signUpBtn").addEventListener("click", async () => {
     const { data, error } = await db.auth.signUp({ email, password });
     if (error) throw error;
 
-    // The database trigger creates the pending profile automatically.
     message("authMessage",
       data.session
         ? "Account created. It must be approved by the admin before you can sign in."
