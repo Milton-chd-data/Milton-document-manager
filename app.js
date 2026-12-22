@@ -81,6 +81,85 @@ function escapeText(value) {
   })[c]);
 }
 
+// Photo ko thoda clear/enhance karke clean PDF banata hai
+async function convertImageToClearPdf(file) {
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    return file; // Agar library load na ho toh original file bhej dega
+  }
+
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      try {
+        URL.revokeObjectURL(objectUrl);
+
+        // Max width 1600px rakhte hain taaki PDF clear bhi rahe aur heavy na ho
+        const maxWidth = 1600;
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+
+        // White background + thoda brightness & contrast enhance
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, width, height);
+        ctx.filter = "contrast(1.18) brightness(1.06)";
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const imgData = canvas.toDataURL("image/jpeg", 0.9);
+
+        const { jsPDF } = window.jspdf;
+        const isLandscape = width > height;
+        const pdf = new jsPDF({
+          orientation: isLandscape ? "landscape" : "portrait",
+          unit: "mm",
+          format: "a4"
+        });
+
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const margin = 8;
+        const availWidth = pageWidth - margin * 2;
+        const availHeight = pageHeight - margin * 2;
+
+        const ratio = Math.min(availWidth / width, availHeight / height);
+        const finalWidth = width * ratio;
+        const finalHeight = height * ratio;
+        const x = (pageWidth - finalWidth) / 2;
+        const y = (pageHeight - finalHeight) / 2;
+
+        pdf.addImage(imgData, "JPEG", x, y, finalWidth, finalHeight);
+
+        const baseName = file.name.replace(/\.[^/.]+$/, "");
+        const pdfBlob = pdf.output("blob");
+        const pdfFile = new File([pdfBlob], `${baseName}.pdf`, {
+          type: "application/pdf"
+        });
+
+        resolve(pdfFile);
+      } catch (err) {
+        reject(err);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Could not read image to convert into PDF."));
+    };
+
+    img.src = objectUrl;
+  });
+}
+
 function setSignedOutUI() {
   currentUser = null;
   allDocuments = [];
@@ -273,7 +352,7 @@ function renderDocuments() {
 async function uploadDocument(event) {
   event.preventDefault();
   if (!currentUser) return;
-  const file = $("uploadFile").files[0];
+  let file = $("uploadFile").files[0];
   if (!file) return message("uploadMessage", "Choose a photo or PDF first.", "error");
 
   const allowedTypes = ["application/pdf", "application/x-pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
@@ -285,9 +364,16 @@ async function uploadDocument(event) {
   if (file.size > MAX_FILE_SIZE) return message("uploadMessage", "File is larger than 50 MB.", "error");
 
   const btn = $("uploadBtn");
-  busy(btn, true, "Uploading…");
+  const isImage = file.type.startsWith("image/") || ["jpg", "jpeg", "png", "webp"].includes(ext);
+  busy(btn, true, isImage ? "Converting to PDF…" : "Uploading…");
   message("uploadMessage", "");
   try {
+    // Agar JPG / JPEG / PNG / WEBP hai toh automatically clear A4 PDF bana dega
+    if (isImage && ext !== "heic" && ext !== "heif") {
+      file = await convertImageToClearPdf(file);
+    }
+
+    busy(btn, true, "Uploading…");
     const form = new FormData();
     form.append("file", file);
     form.append("title", $("docTitle").value.trim());
